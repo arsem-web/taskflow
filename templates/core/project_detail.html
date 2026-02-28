@@ -1,0 +1,254 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ project.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .task-column {
+        min-height: 400px;
+    }
+    .task-card {
+        cursor: move;
+    }
+    .task-card.dragging {
+        opacity: 0.5;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'workspace_detail' project.workspace.id %}">{{ project.workspace.name }}</a></li>
+                <li class="breadcrumb-item active">{{ project.name }}</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold">{{ project.name }}</h2>
+        <p class="text-muted">{{ project.description|default:"No description" }}</p>
+    </div>
+    <div class="col-md-4 text-end">
+        {% if can_edit %}
+        <a href="{% url 'task_create' project.id %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-2"></i>New Task
+        </a>
+        {% endif %}
+        {% if is_admin %}
+        <div class="btn-group ms-2">
+            <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                <i class="bi bi-gear"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="{% url 'project_edit' project.id %}">
+                    <i class="bi bi-pencil me-2"></i>Edit Project
+                </a></li>
+                <li><a class="dropdown-item" href="{% url 'add_team_member' project.id %}">
+                    <i class="bi bi-person-plus me-2"></i>Add Member
+                </a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{% url 'project_delete' project.id %}">
+                    <i class="bi bi-trash me-2"></i>Delete Project
+                </a></li>
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Team Members -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white border-0">
+                <h5 class="fw-bold mb-0"><i class="bi bi-people me-2"></i>Team Members</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-3">
+                    {% for member in members %}
+                    <div class="d-flex align-items-center">
+                        <div class="avatar me-2" title="{{ member.user.get_full_name|default:member.user.username }}">
+                            {{ member.user.first_name|first|upper }}{{ member.user.last_name|first|upper }}
+                        </div>
+                        <div>
+                            <small class="fw-bold d-block">{{ member.user.get_full_name|default:member.user.username }}</small>
+                            <small class="text-muted">{{ member.get_role_display }}</small>
+                        </div>
+                        {% if is_admin and member.user != user %}
+                        <a href="{% url 'remove_team_member' project.id member.id %}" class="text-danger ms-3" title="Remove">
+                            <i class="bi bi-x-circle"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Kanban Board -->
+<div class="row g-4">
+    <!-- To Do Column -->
+    <div class="col-md-4">
+        <div class="kanban-column">
+            <h6 class="fw-bold mb-3">
+                <span class="badge badge-todo me-2">●</span>
+                To Do ({{ tasks.todo|length }})
+            </h6>
+            <div class="task-column" data-status="todo">
+                {% for task in tasks %}
+                    {% if task.status == 'todo' %}
+                    <div class="task-card todo" draggable="true" data-task-id="{{ task.id }}">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="badge priority-{{ task.priority }}">{{ task.get_priority_display }}</span>
+                            <small class="text-muted">{{ task.due_date|default:"No date" }}</small>
+                        </div>
+                        <h6 class="fw-bold mb-2">{{ task.title }}</h6>
+                        {% if task.assigned_to %}
+                        <div class="d-flex align-items-center mt-3">
+                            <div class="avatar" style="width: 24px; height: 24px; font-size: 0.7rem;">
+                                {{ task.assigned_to.first_name|first|upper }}
+                            </div>
+                            <small class="ms-2">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</small>
+                        </div>
+                        {% endif %}
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task.id %}" class="btn btn-sm btn-outline-primary w-100">
+                                View Details
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- In Progress Column -->
+    <div class="col-md-4">
+        <div class="kanban-column">
+            <h6 class="fw-bold mb-3">
+                <span class="badge badge-progress me-2">●</span>
+                In Progress ({{ tasks.in_progress|length }})
+            </h6>
+            <div class="task-column" data-status="in_progress">
+                {% for task in tasks %}
+                    {% if task.status == 'in_progress' %}
+                    <div class="task-card in_progress" draggable="true" data-task-id="{{ task.id }}">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="badge priority-{{ task.priority }}">{{ task.get_priority_display }}</span>
+                            <small class="text-muted">{{ task.due_date|default:"No date" }}</small>
+                        </div>
+                        <h6 class="fw-bold mb-2">{{ task.title }}</h6>
+                        {% if task.assigned_to %}
+                        <div class="d-flex align-items-center mt-3">
+                            <div class="avatar" style="width: 24px; height: 24px; font-size: 0.7rem;">
+                                {{ task.assigned_to.first_name|first|upper }}
+                            </div>
+                            <small class="ms-2">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</small>
+                        </div>
+                        {% endif %}
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task.id %}" class="btn btn-sm btn-outline-primary w-100">
+                                View Details
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Done Column -->
+    <div class="col-md-4">
+        <div class="kanban-column">
+            <h6 class="fw-bold mb-3">
+                <span class="badge badge-done me-2">●</span>
+                Done ({{ tasks.done|length }})
+            </h6>
+            <div class="task-column" data-status="done">
+                {% for task in tasks %}
+                    {% if task.status == 'done' %}
+                    <div class="task-card done" draggable="true" data-task-id="{{ task.id }}">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="badge priority-{{ task.priority }}">{{ task.get_priority_display }}</span>
+                            <small class="text-muted">{{ task.due_date|default:"No date" }}</small>
+                        </div>
+                        <h6 class="fw-bold mb-2">{{ task.title }}</h6>
+                        {% if task.assigned_to %}
+                        <div class="d-flex align-items-center mt-3">
+                            <div class="avatar" style="width: 24px; height: 24px; font-size: 0.7rem;">
+                                {{ task.assigned_to.first_name|first|upper }}
+                            </div>
+                            <small class="ms-2">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</small>
+                        </div>
+                        {% endif %}
+                        <div class="mt-3">
+                            <a href="{% url 'task_detail' task.id %}" class="btn btn-sm btn-outline-primary w-100">
+                                View Details
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if can_edit %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tasks = document.querySelectorAll('.task-card');
+    const columns = document.querySelectorAll('.task-column');
+    
+    tasks.forEach(task => {
+        task.addEventListener('dragstart', handleDragStart);
+        task.addEventListener('dragend', handleDragEnd);
+    });
+    
+    columns.forEach(column => {
+        column.addEventListener('dragover', handleDragOver);
+        column.addEventListener('drop', handleDrop);
+    });
+    
+    function handleDragStart(e) {
+        e.target.classList.add('dragging');
+        e.dataTransfer.setData('text/plain', e.target.dataset.taskId);
+    }
+    
+    function handleDragEnd(e) {
+        e.target.classList.remove('dragging');
+    }
+    
+    function handleDragOver(e) {
+        e.preventDefault();
+    }
+    
+    function handleDrop(e) {
+        e.preventDefault();
+        const taskId = e.dataTransfer.getData('text/plain');
+        const newStatus = e.target.closest('.task-column').dataset.status;
+        
+        fetch(`/tasks/${taskId}/status/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `status=${newStatus}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

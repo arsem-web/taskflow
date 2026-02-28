@@ -1,0 +1,121 @@
+
+{% extends 'core/base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2 class="fw-bold">Welcome back, {{ user.first_name|default:user.username }}!</h2>
+        <p class="text-muted">Here's what's happening with your projects today.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'workspace_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-2"></i>New Workspace
+        </a>
+    </div>
+</div>
+
+<!-- Statistics -->
+<div class="row g-4 mb-5">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #e0e7ff; color: #4f46e5;">
+                <i class="bi bi-folder"></i>
+            </div>
+            <h3 class="fw-bold mb-0">{{ stats.total_projects }}</h3>
+            <p class="text-muted mb-0">Total Projects</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fef3c7; color: #92400e;">
+                <i class="bi bi-list-task"></i>
+            </div>
+            <h3 class="fw-bold mb-0">{{ stats.assigned_tasks }}</h3>
+            <p class="text-muted mb-0">Assigned Tasks</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #dbeafe; color: #1e40af;">
+                <i class="bi bi-play-circle"></i>
+            </div>
+            <h3 class="fw-bold mb-0">{{ stats.in_progress }}</h3>
+            <p class="text-muted mb-0">In Progress</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #dcfce7; color: #166534;">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <h3 class="fw-bold mb-0">{{ stats.done }}</h3>
+            <p class="text-muted mb-0">Completed</p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Recent Projects -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-4">
+                <h5 class="fw-bold mb-0"><i class="bi bi-folder me-2"></i>Your Projects</h5>
+            </div>
+            <div class="card-body">
+                {% if projects %}
+                    {% for project in projects %}
+                    <div class="d-flex align-items-center mb-3 p-3 bg-light rounded">
+                        <div class="avatar me-3">
+                            {{ project.name|first|upper }}
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1 fw-bold">{{ project.name }}</h6>
+                            <small class="text-muted">{{ project.tasks.count }} tasks</small>
+                        </div>
+                        <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-outline-primary">
+                            View <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted text-center py-4">No projects yet. Create your first project!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Tasks -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-4">
+                <h5 class="fw-bold mb-0"><i class="bi bi-list-task me-2"></i>Recent Tasks</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_tasks %}
+                    {% for task in recent_tasks %}
+                    <div class="d-flex align-items-center mb-3 p-3 bg-light rounded">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center mb-1">
+                                <span class="badge bg-{% if task.priority == 'high' %}danger{% elif task.priority == 'medium' %}warning{% else %}success{% endif %} me-2">
+                                    {{ task.get_priority_display }}
+                                </span>
+                                <small class="text-muted">{{ task.project.name }}</small>
+                            </div>
+                            <h6 class="mb-1 fw-bold">{{ task.title }}</h6>
+                            <small class="text-muted">Due: {{ task.due_date|default:"No due date" }}</small>
+                        </div>
+                        <a href="{% url 'task_detail' task.id %}" class="btn btn-sm btn-outline-primary">
+                            View <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted text-center py-4">No tasks assigned to you yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

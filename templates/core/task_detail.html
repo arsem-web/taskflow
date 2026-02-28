@@ -1,0 +1,160 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ task.title }}{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'workspace_detail' task.project.workspace.id %}">{{ task.project.workspace.name }}</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'project_detail' task.project.id %}">{{ task.project.name }}</a></li>
+                <li class="breadcrumb-item active">{{ task.title|truncatechars:30 }}</li>
+            </ol>
+        </nav>
+    </div>
+    <div class="col-md-4 text-end">
+        {% if can_edit %}
+        <a href="{% url 'task_edit' task.id %}" class="btn btn-outline-primary">
+            <i class="bi bi-pencil me-2"></i>Edit
+        </a>
+        <a href="{% url 'task_delete' task.id %}" class="btn btn-outline-danger">
+            <i class="bi bi-trash me-2"></i>Delete
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <!-- Main Task Info -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <h3 class="fw-bold">{{ task.title }}</h3>
+                    <span class="badge bg-{% if task.priority == 'high' %}danger{% elif task.priority == 'medium' %}warning{% else %}success{% endif %}">
+                        {{ task.get_priority_display }} Priority
+                    </span>
+                </div>
+                
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Status</small>
+                        <span class="badge badge-{{ task.status }} mt-1">{{ task.get_status_display }}</span>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Due Date</small>
+                        <span class="fw-bold mt-1">{{ task.due_date|default:"No due date" }}</span>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Assigned To</small>
+                        {% if task.assigned_to %}
+                        <div class="d-flex align-items-center mt-1">
+                            <div class="avatar" style="width: 24px; height: 24px; font-size: 0.7rem;">
+                                {{ task.assigned_to.first_name|first|upper }}
+                            </div>
+                            <span class="ms-2">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</span>
+                        </div>
+                        {% else %}
+                        <span class="text-muted">Unassigned</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-2">Description</h6>
+                <p class="text-muted">{{ task.description|linebreaks|default:"No description provided." }}</p>
+            </div>
+        </div>
+
+        <!-- Comments Section -->
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="fw-bold mb-0"><i class="bi bi-chat me-2"></i>Comments ({{ comments|length }})</h5>
+            </div>
+            <div class="card-body">
+                <!-- Comment Form -->
+                <form method="post" action="{% url 'add_comment' task.id %}" class="mb-4">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        {{ comment_form.content }}
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send me-2"></i>Post Comment
+                    </button>
+                </form>
+
+                <!-- Comments List -->
+                {% for comment in comments %}
+                <div class="d-flex mb-3">
+                    <div class="avatar me-3">
+                        {{ comment.author.first_name|first|upper }}{{ comment.author.last_name|first|upper }}
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="bg-light rounded p-3">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="fw-bold">{{ comment.author.get_full_name|default:comment.author.username }}</span>
+                                <small class="text-muted">{{ comment.created_at|timesince }} ago</small>
+                            </div>
+                            <p class="mb-0">{{ comment.content }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted text-center py-4">No comments yet. Be the first to comment!</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar - Attachments -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="fw-bold mb-0"><i class="bi bi-paperclip me-2"></i>Attachments</h5>
+            </div>
+            <div class="card-body">
+                {% if can_edit %}
+                <form method="post" action="{% url 'add_attachment' task.id %}" enctype="multipart/form-data" class="mb-4">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <input type="file" name="file" class="form-control" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-upload me-2"></i>Upload File
+                    </button>
+                </form>
+                {% endif %}
+
+                <div class="list-group">
+                    {% for attachment in attachments %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="bi bi-file-earmark me-2"></i>
+                            <a href="{{ attachment.file.url }}" target="_blank" class="text-decoration-none">
+                                {{ attachment.filename }}
+                            </a>
+                            <br>
+                            <small class="text-muted">
+                                Uploaded by {{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }}
+                                {{ attachment.uploaded_at|timesince }} ago
+                            </small>
+                        </div>
+                        {% if can_edit %}
+                        <form method="post" action="{% url 'delete_attachment' attachment.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-link text-danger p-0" onclick="return confirm('Delete this attachment?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center py-4">No attachments yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
